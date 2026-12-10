@@ -932,7 +932,7 @@ textarea.code{width:100%;height:76px;border:3px solid var(--steel);border-radius
 (()=>{
 'use strict';
 // 게임 버전: 새 파일을 만들 때마다 꼭 올려요(날짜-그날 몇 번째). 학생 크롬북이 이 번호로 새 버전을 알아채요.
-const APP_VER='2026-12-02-01';
+const APP_VER='2026-12-11-01';
 const vnum=v=>Number(String(v||'').replace(/\D/g,''))||0;
 const $=id=>document.getElementById(id);
 const W=1280,H=720,GROUND=650;
@@ -2199,8 +2199,8 @@ function startRun(bag,game,res){const u=SAVE.up;game=MET.some(g=>g.id===game)?ga
   toSpawn:0,spawned:0,resolved:0,spawnT:0,giftAt:-1,roundT:0,banner:null,paused:false,over:false,overT:0,_eff:null,_hot:null,_prog:null};
  // 이어하기(2026-11-15): 그 라운드 처음부터, 남은 하트·방패 그대로
  if(res&&res.g===game&&res.r>=1){R.round=res.r-1;R.hearts=Math.max(1,Math.min(R.maxHearts,res.h|0));R.shield=Math.max(0,res.s|0);R.res=res;}
- if(SAVE.mres){delete SAVE.mres;saveGame();}
- scr='game';hideAll();show('hud',true);inp.value='';inp.placeholder=en?'영어로 치고 Enter!':'낱말을 치고 Enter!';inp.lang=en?'en':'ko';inp.setAttribute('aria-label',en?'영어 낱말 입력':'낱말 입력');updHUD();renderSlots();renderEffects();updPauseBtn();inp.readOnly=false;inp.focus();ac();if(R.res)setTimeout(()=>{if(R&&R.res)toast(`${R.res.r}라운드부터 이어서 해요! 하트 ${R.hearts}개`);},1300);if(en)setTimeout(()=>{if(R&&R.phase==='count')toast('영어로 쳐요! 한/영 키를 확인하세요 ⌨️');},250);}
+ if(SAVE.mres){if(SAVE.mres!==res)mresBagBack(SAVE.mres);delete SAVE.mres;saveGame();}
+ scr='game';hideAll();show('hud',true);inp.value='';inp.placeholder=en?'영어로 치고 Enter!':'낱말을 치고 Enter!';inp.lang=en?'en':'ko';inp.setAttribute('aria-label',en?'영어 낱말 입력':'낱말 입력');updHUD();renderSlots();renderEffects();updPauseBtn();inp.readOnly=false;inp.focus();ac();if(R.res)setTimeout(()=>{if(R&&R.res)toast(`${R.res.r}라운드부터 이어서 해요! 하트 ${R.hearts}개 · 가방 그대로`);},1300);if(en)setTimeout(()=>{if(R&&R.phase==='count')toast('영어로 쳐요! 한/영 키를 확인하세요 ⌨️');},250);}
 function nextRound(){R.round++;R.toSpawn=wordsFor(R.round);R.spawned=0;R.resolved=0;R.spawnT=.6;R.roundT=0;R.phase='banner';R.phaseT=1.8;
  R.banner={t:`${R.round}라운드`,s:roundHint(R.round),t0:R.t};
  R.giftAt=Math.random()<.55+.05*SAVE.up.luck?rand(3,9):-1;
@@ -2327,7 +2327,8 @@ function applyItem(id){const it=ITEMS[id],mg=SAVE.up.magic;
 /* ---------- 끝과 보상 ---------- */
 function finishRun(reason){if(R.over)return;const ph0=R.phase;R.over=true;R.phase='over';R.overT=reason==='quit'||reason==='away'?1.3:0;R.reason=reason;SFX.end();R.rz=0;inp.readOnly=false;inp.blur();inp.value='';
  // 안 쓴 아이템은 창고로 돌아가요. 창고가 가득 차면(종류마다 ITEM_MAX개, 시작할 때 더 많았으면 그만큼) 산 값만큼 코인이 돼요
- for(const id of R.bag){if((+SAVE.inv[id]||0)<itemLim(id))SAVE.inv[id]++;else R.coinsGift+=ITEMS[id].price;}R.bag=[];
+ const keep=(reason==='quit'||reason==='away')&&R.round>=1&&R.hearts>0,kBag=keep?R.bag.filter(id=>ITEMS[id]):[],kL={};for(const id of kBag)kL[id]=itemLim(id);
+ if(!keep)for(const id of R.bag){if((+SAVE.inv[id]||0)<itemLim(id))SAVE.inv[id]++;else R.coinsGift+=ITEMS[id].price;}R.bag=[];
  const tot=R.hits+R.misses,acc=tot?Math.round(R.hits/tot*100):0,tasu=Math.round(R.strokes/(Math.max(R.active,1)/60));
  const base=R.coinsHit+R.coinsRound+R.coinsBoss+R.coinsGift,accB=(acc>=90&&R.hits>=10)?Math.round(base*.2):0,luckB=Math.round((base+accB)*.1*SAVE.up.luck);
  const g=SAVE.games[R.game],reached=Math.max(1,R.round),newRound=reached>g.bestRound,validT=R.active>=60&&acc>=80&&R.hits>=10,newTasu=validT&&tasu>g.bestTasu;
@@ -2337,7 +2338,7 @@ function finishRun(reason){if(R.over)return;const ph0=R.phase;R.over=true;R.phas
  if(newTasu)g.bestTasu=tasu;
  wkFix(g);let newWk=false;if(reached>g.wr||(reached===g.wr&&R.hits>g.ww)){g.wr=reached;g.ww=R.hits;newWk=true;}if(validT&&tasu>g.wt)g.wt=tasu; // 이번 주 최고(2026-11-19-02)
  // 이어하기: 그만하기·다른 화면으로 끝난 판은 오늘 안에 그 라운드부터 이어 할 수 있어요(하트 0으로 끝난 판은 안 돼요)
- if((reason==='quit'||reason==='away')&&R.round>=1&&R.hearts>0)SAVE.mres={g:R.game,r:ph0==='clear'?R.round+1:R.round,h:R.hearts,s:R.shield,day:kstDay(),bb:(bestB||(R.res&&R.res.bb))?1:0};else delete SAVE.mres;
+ if(keep)SAVE.mres={g:R.game,r:ph0==='clear'?R.round+1:R.round,h:R.hearts,s:R.shield,day:kstDay(),bb:(bestB||(R.res&&R.res.bb))?1:0,bag:kBag,L:kL};else delete SAVE.mres;
  saveGame();
  R.result={reached,acc,tasu,validT,newRound,newTasu,newWk,base,accB,luckB,bestB,total};
  setTimeout(syncSoon,300);}
@@ -2433,10 +2434,10 @@ function drawGame(){ctx.fillStyle='#1a1840';ctx.fillRect(0,0,W,H);
 /* ================= HUD ================= */
 const HEART='<svg viewBox="0 0 24 22"><path d="M12 20.5s-9-5.6-9-11.6a4.9 4.9 0 0 1 9-2.8 4.9 4.9 0 0 1 9 2.8c0 6-9 11.6-9 11.6z"/></svg>';
 const runCoins=()=>R.coinsHit+R.coinsRound+R.coinsBoss+R.coinsGift;
-function updHUD(){if(!R)return;$('hRound').textContent=Math.max(1,R.round);let h='';for(let i=0;i<R.maxHearts;i++)h+=`<i class="${i<R.hearts?'':'off'}">${HEART}</i>`;$('hearts').innerHTML=h;
+function updHUD(){if(!R)return;$('hRound').textContent=R.phase==='count'?R.round+1:Math.max(1,R.round);let h='';for(let i=0;i<R.maxHearts;i++)h+=`<i class="${i<R.hearts?'':'off'}">${HEART}</i>`;$('hearts').innerHTML=h;
  $('hCoin').textContent=runCoins();$('hCoinBox').classList.toggle('dbl',R.doubleT>0);$('combo').textContent=R.combo>=3?`콤보 ${R.combo}!`:'';updProg();}
-function updProg(){const t=R.toSpawn||1,done=R.phase==='clear'?t:R.resolved,sig=R.round+'|'+done+'|'+t;if(sig===R._prog)return;R._prog=sig;
- $('hRoundTxt').textContent=R.round?`${R.round}라운드${R.round%5===0?' · 보스':''} (${Math.min(done,t)}/${t})`:'준비';$('hBar').style.width=Math.min(100,done/t*100)+'%';}
+function updProg(){const t=R.toSpawn||1,done=R.phase==='clear'?t:R.resolved,sig=R.phase+'|'+R.round+'|'+done+'|'+t;if(sig===R._prog)return;R._prog=sig;
+ $('hRoundTxt').textContent=R.round&&R.phase!=='count'?`${R.round}라운드${R.round%5===0?' · 보스':''} (${Math.min(done,t)}/${t})`:'준비';$('hBar').style.width=Math.min(100,done/t*100)+'%';}
 function renderSlots(newIdx){const el=$('slots');el.classList.toggle('s4',R.bagSize>=4);let h='';
  for(let i=0;i<R.bagSize;i++){const id=R.bag[i];h+=id?`<div class="slot ${i===newIdx?'new':''}" data-act="slot-tip" data-i="${i}" title="${esc(ITEMS[id].desc)}" style="background:${ITEMS[id].color}"><span class="ic">${ITEMS[id].icon}</span><span class="nm">${itName(id)}</span></div>`:`<div class="slot empty"><span class="nm">빈 칸</span></div>`;}
  el.innerHTML=h;R._hot=null;}
@@ -2528,7 +2529,7 @@ function showResult(){const r=R.result,g=SAVE.games[R.game];
  ${badges?`<div class="badges">${badges}</div>`:''}<div class="stats six">${st.map(([k,v])=>`<div class="tile"><small>${k}</small><b>${esc(v)}</b></div>`).join('')}</div>
  <div class="coinlist">${line('낱말 보상',R.coinsHit)}${line('라운드 보상',R.coinsRound)}${line('보스 보상',R.coinsBoss)}${line('코인 주머니',R.coinsGift)}${line('정확도 90% 보너스',r.accB)}${line('행운의 별 보너스',r.luckB)}${line('최고 기록 보너스',r.bestB)}
  <div class="tot"><span>받은 코인</span><span><span class="coin"></span> ${r.total}</span></div></div>${r.validT?'':'<p class="note">분당 타수 랭킹 기록은 1분 이상 하고 정확도가 80% 이상일 때 저장돼요.</p>'}
- ${(R.reason==='quit'||R.reason==='away')&&mresOk()?`<p class="note">오늘 안에 ${SAVE.mres.r}라운드부터 이어 할 수 있어요 (하트 ${SAVE.mres.h}개). [게임 고르기]에서도 돼요.</p>`:''}
+ ${(R.reason==='quit'||R.reason==='away')&&mresOk()?`<p class="note">오늘 안에 ${SAVE.mres.r}라운드부터 이어 할 수 있어요 (하트 ${SAVE.mres.h}개 · 가방 그대로). [게임 고르기]에서도 돼요.<br>이어 할 때는 가방을 새로 챙길 수 없고, 처음부터 하면 가방 속 아이템은 창고로 돌아와요.</p>`:''}
  <div class="btnrow">${(R.reason==='quit'||R.reason==='away')&&mresOk()?'<button class="gbtn inline" data-act="res-resume">▶ 이어하기</button>':''}<button class="${(R.reason==='quit'||R.reason==='away')&&mresOk()?'sbtn':'gbtn'} inline" data-act="res-again">${(R.reason==='quit'||R.reason==='away')&&mresOk()?'처음부터':'다시 도전'}</button><button class="sbtn inline" data-act="shop-open">상점</button><button class="sbtn inline" data-act="home">마을로</button></div></div>`);}
 
 /* ---------- 상점 ---------- */
@@ -4117,7 +4118,15 @@ function advQuit(){if(!AV||AV.over)return;show('pAdvPause',false);AV.paused=fals
  document.addEventListener('visibilitychange',()=>{if(!document.hidden||scr!=='adv'||!AV||AV.over)return;saveGame();
   if(AV.phase==='clear'||AV.phase==='dead'){advFinish(AV.phase);return;}if(AV.paused)return;if(AV.pauses>=ADV_PAUSE)advFinish('away');else advPause('away');});})();
 // 별똥별 이어하기(2026-11-15): 오늘 그만두거나 다른 화면으로 가서 끝난 가장 최근 판
-function mresOk(){const m=SAVE&&SAVE.mres;return m&&typeof m==='object'&&m.day===kstDay()&&MET.some(g=>g.id===m.g)&&m.r>=1&&m.h>0?m:null;}
+function mresOk(){const m=SAVE&&SAVE.mres;if(!m)return null;if(typeof m==='object'&&m.day===kstDay()&&MET.some(g=>g.id===m.g)&&m.r>=1&&m.h>0)return m;
+ mresBagBack(m);delete SAVE.mres;saveGame();return null;}
+// 이어하기 가방(2026-12-11): 그만둔 판의 가방은 창고로 보내지 않고 이어하기에 묶어 둬요. 이어하기는 가방 챙기기 없이 그 가방 그대로 출발해요
+//  (이어 할 때마다 가방을 새로 채워 하트·아이템을 끝없이 보충하던 버그 막기). 처음부터 하거나 날이 지나면 묶어 둔 아이템은 창고로 돌아와요
+function mresBagBack(m){const b=m&&Array.isArray(m.bag)?m.bag:[];let c=0;
+ for(const id of b){if(!ITEMS[id])continue;const lim=Math.max(ITEM_MAX,+(m.L&&m.L[id])||0);if((+SAVE.inv[id]||0)<lim)SAVE.inv[id]=(+SAVE.inv[id]||0)+1;else c+=ITEMS[id].price;}
+ if(m)m.bag=[];if(c){SAVE.coins+=c;SAVE.stats.coins+=c;clog('g',m.g,1,c);}return c;}
+function resGo(m){const inv0=Object.assign({},SAVE.inv);if(m.L)for(const id in m.L)inv0[id]=Math.max(+inv0[id]||0,+m.L[id]||0);
+ const bag=(Array.isArray(m.bag)?m.bag:[]).filter(id=>ITEMS[id]).slice(0,2+SAVE.up.bag);show('pGames',false);show('pLoad',false);startRun(bag,m.g,m);if(R)R.inv0=inv0;}
 
 /* ================= 별의 대륙 원정 (2026-11-22 · 2단계 2026-12-02) =================
    한글 탑이나 영어 탑 30층을 깨면 열려요. 모험 본부 [🗺️ 별의 대륙] 탭.
@@ -5405,8 +5414,8 @@ const ACT={
  'jr-list'(){jrQuit();},
  'jr-meteor'(){goHome();if(SAVE)openGames();},
  // 별똥별 이어하기 (2026-11-15)
- 'game-res'(){if(!jrFree()){jrNeed();return;}const m=mresOk();if(m)openLoad(m.g,m);},
- 'res-resume'(){const m=mresOk();R=null;scr='home';hideAll();adjRun();show('home',true);renderProfile();if(!m)return;if(!jrFree()){openGames();jrNeed();return;}openLoad(m.g,m);},
+ 'game-res'(){if(!jrFree()){jrNeed();return;}const m=mresOk();if(m)resGo(m);},
+ 'res-resume'(){const m=mresOk();R=null;scr='home';hideAll();adjRun();show('home',true);renderProfile();if(!m)return;if(!jrFree()){openGames();jrNeed();return;}resGo(m);},
  // 별지기 모험 (2026-11-15)
  // 우리 반 보스 레이드 (2026-11-17)
  'rd-open'(){if(!jrFree()){jrNeed();return;}openRaid();},
